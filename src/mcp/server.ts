@@ -679,6 +679,7 @@ export async function handleMcpToolCall(
         bundleReport: result.bundle?.report,
         finalized: input.finalize,
         removedStaleRunner: result.removedStaleRunner,
+        verifyLine: result.verifyLine,
       });
     }
 

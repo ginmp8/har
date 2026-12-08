@@ -15,6 +15,7 @@ import { readManifest, getHarnessDir, stampManifestWriter } from '../harness/man
 import { getVerifyStageIds } from '../harness/verify-line';
 import { getAgentSlotRange, listStages, readCommittedStageRegistry, syncAgentSlotsToHarnessEnv } from '../harness/stages';
 import { ensureEcosystemVerificationStages, ensureVerifyLine } from '../harness/verification';
+import { migrateVerificationStagesToVerifyLine, type VerifyLineMigration } from '../harness/verify-line-migration';
 import { hasVerificationStagesList } from '../harness/verify-line';
 import { removeStaleRunnerCopy } from '../harness/stage-runner';
 import { DoctorReport, runDoctor } from '../harness/doctor';
@@ -80,6 +81,8 @@ export interface MaintainHarnessResult {
   migration?: MaintainMigrationInfo;
   /** Stale stock stage-runner copy maintain removed (path relative to .har/). */
   removedStaleRunner?: string;
+  /** Upgrade to 2.1 (BE-3859): verificationStages moved to the `verify` line, or why not. */
+  verifyLine?: VerifyLineMigration;
 }
 
 export interface ProjectDescription {
@@ -220,9 +223,15 @@ export async function maintainHarness(options: MaintainHarnessOptions): Promise<
   // to it. Only an explicitly applied shape migration registers the ecosystem
   // defaults the old verify.sh used to run inline — and a repo with neither a
   // verificationStages list nor the `verify` line (so verify has nothing to
-  // run) gets the line. A pre-1.0 harness waiting for --migrate is left as is.
+  // run) gets the line, and one that still lists verificationStages moves to
+  // the line (upgrade to 2.1, BE-3859). A pre-1.0 harness waiting for
+  // --migrate is left as is.
+  let verifyLine: VerifyLineMigration | undefined;
   if (migration?.applied) ensureVerificationPlan(repoPath);
-  else if (pending.length === 0) ensureVerifyLine(repoPath);
+  else if (pending.length === 0) {
+    verifyLine = migrateVerificationStagesToVerifyLine(repoPath);
+    ensureVerifyLine(repoPath);
+  }
   // HAR runs its packaged stage runner; a stock copy an older HAR scaffolded
   // into .har/lib/ no longer runs and only goes stale (an edited one stays:
   // doctor reports it).
@@ -257,6 +266,7 @@ export async function maintainHarness(options: MaintainHarnessOptions): Promise<
       drift: compareHarnessToTemplate(repoPath),
       doctor: runDoctor(repoPath),
       removedStaleRunner,
+      verifyLine,
     };
   }
 
@@ -269,6 +279,7 @@ export async function maintainHarness(options: MaintainHarnessOptions): Promise<
     bundle,
     migration,
     removedStaleRunner,
+    verifyLine,
   };
 }
 
