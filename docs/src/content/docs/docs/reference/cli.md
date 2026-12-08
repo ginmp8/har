@@ -546,6 +546,12 @@ ignored output an earlier stage left, such as `dist/`, which the tree hash does
 not see. `--rerun` turns both off and runs everything (`--force` is unrelated:
 it runs a line whose opt-in env var is not set).
 
+In CI (the `CI` environment variable is set), `ci.lines` in `.har/stages.json`
+decides how lines are checked. Its default and for now only value, `rerun`, never
+takes a pass recorded earlier for the tree: every line runs. A stage several lines
+share still runs once per call. See
+[Run HAR in CI](/docs/guides/verification/#run-har-in-ci).
+
 `har line list` is the inventory: each installed line's title, first sentence
 of its description, stations, progress and the command that runs every
 station, plus the lines available to install. `har line describe <id>` shows
